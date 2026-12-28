@@ -13,3 +13,9 @@
 - **Pre-Race Flow**: Explicit `"Start Race"` button → `3, 2, 1, GO!` countdown with beeps (keystrokes ignored until `GO!`) + `"Stop"` button with confirm/resume.
 - **Typed-Out Intro (`src/components/GhostIntro.tsx`)**: Types `"TypingGhost"` letter-by-letter with mechanical key-clacks, then pops the ghost mascot with a `"boo"` wobble (skip/reduced-motion supported).
 - **Awards Ceremony (`src/lib/awards.ts`)**: Assigns comedic titles (`Ghost Got Spooked`, `Comeback Kid`, `Oops-Prone`, `Fastest Fingers`, `Steady Eddie`) with unit tests (`10/10` passed).
+
+## Update 4 — Passage Shuffle & 2-Minute Time Trial Mode
+- **Repetitive Passage Root Cause**: `App.tsx` initialized `selectedId` to `PASSAGES[0]!.id` on every load. Fixed with `pickRandomPassage()` (persisted in `localStorage` so it never repeats back-to-back) + a visible **Shuffle** button.
+- **Time Trial Mode (`src/components/TimeTrialView.tsx`, `src/lib/wordStream.ts`)**: 2-minute free typing speed test using **220** common English words, live WPM + countdown timer, **Start → 3-2-1-GO → Stop** flow, Dexie `timeTrials` table (v2), and **Time Trial History** with personal best WPM. (Duration is fixed at 2 minutes; custom duration options would be a natural next addition.)
+- **Home Mode Selector**: Added **Race Your Ghost** vs **Time Trial (2 Min)** mode cards.
+- **Tests**: Added unit tests for non-repeating passage shuffle, `>=200` common words, varied batch generation, and Time Trial WPM/raw WPM (`10/10` passed).

@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { Calendar, List, Play, Square, Trash2, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Calendar, List, Play, Shuffle, Square, Trash2, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
 import { db } from './db/ghostDb';
-import { PASSAGES, getDailyPassage } from './data/passages';
+import { PASSAGES, getDailyPassage, pickRandomPassage } from './data/passages';
 import { hashPassage } from './lib/hash';
 import { calcMarkerPct, calculateAccuracy, calculateWpm, replayTimelineAt } from './lib/ghostEngine';
 import { pickAward } from './lib/awards';
 import { GhostMascot } from './components/GhostMascot';
 import { GhostIntro } from './components/GhostIntro';
+import { TimeTrialView } from './components/TimeTrialView';
 import {
   isSoundEnabled,
   playBoing,
@@ -26,9 +27,10 @@ const DIFFICULTIES: Array<Difficulty | 'All'> = ['All', 'Easy', 'Medium', 'Hard'
 type RacePhase = 'ready' | 'countdown' | 'racing' | 'paused' | 'finished';
 
 export const App: React.FC = () => {
+  const [appMode, setAppMode] = useState<'ghost' | 'trial'>('ghost');
   const [showIntro, setShowIntro] = useState(true);
   const [difficultyFilter, setDifficultyFilter] = useState<Difficulty | 'All'>('All');
-  const [selectedId, setSelectedId] = useState(PASSAGES[0]!.id);
+  const [selectedId, setSelectedId] = useState(() => pickRandomPassage().id);
   const [customMode, setCustomMode] = useState(false);
   const [customText, setCustomText] = useState('');
   const [showGhostsModal, setShowGhostsModal] = useState(false);
@@ -300,7 +302,43 @@ export const App: React.FC = () => {
         </header>
 
         <main className="flex-1 max-w-5xl w-full mx-auto px-5 py-5 space-y-5">
-          {/* Daily Passage + Soundboard */}
+          {/* Mode Selector: Race Your Ghost vs Time Trial */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setAppMode('ghost')}
+              className={`text-left rounded-2xl p-4 border-2 transition cursor-pointer ${
+                appMode === 'ghost'
+                  ? 'bg-violet-600 text-white border-violet-600 shadow-md'
+                  : 'bg-white border-indigo-950/10 text-indigo-950 hover:border-violet-400'
+              }`}
+            >
+              <p className="font-bold text-sm">Race Your Ghost</p>
+              <p className={`text-xs mt-0.5 ${appMode === 'ghost' ? 'text-violet-100' : 'text-slate-500'}`}>
+                Race a recording of your past self
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAppMode('trial')}
+              className={`text-left rounded-2xl p-4 border-2 transition cursor-pointer ${
+                appMode === 'trial'
+                  ? 'bg-violet-600 text-white border-violet-600 shadow-md'
+                  : 'bg-white border-indigo-950/10 text-indigo-950 hover:border-violet-400'
+              }`}
+            >
+              <p className="font-bold text-sm">Time Trial (2 Min)</p>
+              <p className={`text-xs mt-0.5 ${appMode === 'trial' ? 'text-violet-100' : 'text-slate-500'}`}>
+                2-minute speed test — how fast can you type?
+              </p>
+            </button>
+          </section>
+
+          {appMode === 'trial' ? (
+            <TimeTrialView />
+          ) : (
+            <>
+              {/* Daily Passage + Soundboard */}
           <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border-2 border-indigo-950/10 p-3.5 shadow-sm">
             <div className="flex items-center gap-2 text-xs">
               <Calendar className="w-4 h-4 text-violet-600" />
@@ -367,6 +405,20 @@ export const App: React.FC = () => {
                 ))}
                 <option value="custom">Paste your own text…</option>
               </select>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomMode(false);
+                  setSelectedId(pickRandomPassage(selectedId).id);
+                }}
+                title="Shuffle passage"
+                aria-label="Shuffle passage"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-white border-2 border-indigo-950/15 text-xs font-bold hover:border-violet-500 cursor-pointer"
+              >
+                <Shuffle className="w-3.5 h-3.5 text-violet-600" />
+                <span>Shuffle</span>
+              </button>
             </div>
 
             {(phase === 'racing' || phase === 'paused') && (
@@ -621,6 +673,8 @@ export const App: React.FC = () => {
                 ))}
               </div>
             </section>
+          )}
+            </>
           )}
         </main>
       </div>

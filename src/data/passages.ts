@@ -32,3 +32,27 @@ export function getDailyPassage(date: Date = new Date()): Passage {
   }
   return PASSAGES[(h >>> 0) % PASSAGES.length] ?? PASSAGES[0]!;
 }
+
+const LAST_PASSAGE_KEY = 'typingghost-last-passage';
+
+export function pickRandomPassage(
+  excludeId?: string,
+  storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof localStorage !== 'undefined' ? localStorage : null,
+): Passage {
+  let lastId = excludeId;
+  if (!lastId) {
+    try {
+      lastId = storage?.getItem(LAST_PASSAGE_KEY) ?? undefined;
+    } catch {
+      lastId = undefined;
+    }
+  }
+  const pool = PASSAGES.filter((p) => p.id !== lastId);
+  const picked = pool[Math.floor(Math.random() * pool.length)] ?? PASSAGES[0]!;
+  try {
+    storage?.setItem(LAST_PASSAGE_KEY, picked.id);
+  } catch {
+    // ignore
+  }
+  return picked;
+}

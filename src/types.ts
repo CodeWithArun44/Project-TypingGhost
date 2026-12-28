@@ -26,3 +26,13 @@ export interface Passage {
   difficulty: Difficulty;
   text: string;
 }
+
+export interface TimeTrialResult {
+  id: string;
+  wpm: number;
+  rawWpm: number;
+  accuracy: number;
+  correctChars: number;
+  totalChars: number;
+  recordedAt: number;
+}

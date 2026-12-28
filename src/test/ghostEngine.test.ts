@@ -76,3 +76,38 @@ describe('TypingGhost Update 3 awards', () => {
     expect(pickAward({ won: false, diffSec: 1, accuracy: 98, wpm: 80, hadComeback: false }).title).toBe('Fastest Fingers');
   });
 });
+
+import { pickRandomPassage } from '../data/passages';
+import { COMMON_WORDS, calcRawWpm, calcTimeTrialWpm, generateWordBatch } from '../lib/wordStream';
+
+describe('TypingGhost Update 4 Time Trial & Shuffle', () => {
+  it('passage shuffle never repeats the immediately previous passage', () => {
+    const store = new Map<string, string>();
+    const mockStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+    };
+    let prev = '';
+    for (let i = 0; i < 20; i++) {
+      const next = pickRandomPassage(prev || undefined, mockStorage);
+      expect(next.id).not.toBe(prev);
+      prev = next.id;
+    }
+  });
+
+  it('word stream has >=200 common words and generates varied batches', () => {
+    expect(COMMON_WORDS.length).toBeGreaterThanOrEqual(200);
+    const seen = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      seen.add(generateWordBatch(12).join(' '));
+    }
+    expect(seen.size).toBeGreaterThan(1);
+  });
+
+  it('calculates Time Trial WPM and raw WPM accurately', () => {
+    expect(calcTimeTrialWpm(300, 120000)).toBe(30); // 60 words / 2 min = 30 WPM
+    expect(calcRawWpm(360, 120000)).toBe(36);
+  });
+});
