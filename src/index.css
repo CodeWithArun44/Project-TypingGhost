@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+:root {
+  --bg-stage: #090b10;
+  --bg-panel: #111520;
+  --color-you: #f59e0b;
+  --color-ghost: #22d3ee;
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-display);
+    background-color: var(--bg-stage);
+    color: #f1f5f9;
+    background-image:
+      radial-gradient(ellipse 60% 40% at 20% 0%, rgba(245, 158, 11, 0.1), transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 0%, rgba(34, 211, 238, 0.1), transparent 60%);
+    min-height: 100vh;
+  }
+
+  .font-mono-type {
+    font-family: var(--font-mono);
+  }
+}
