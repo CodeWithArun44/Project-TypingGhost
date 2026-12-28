@@ -1,3 +1,5 @@
+export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Code';
+
 export interface KeyEventRecord {
   /** Character typed, or 'Backspace' */
   ch: string;
@@ -14,11 +16,13 @@ export interface GhostRecording {
   wpm: number;
   accuracy: number;
   recordedAt: number;
+  wpmHistory?: number[];
 }
 
 export interface Passage {
   id: string;
   title: string;
   category: 'quote' | 'prose' | 'twister' | 'code';
+  difficulty: Difficulty;
   text: string;
 }

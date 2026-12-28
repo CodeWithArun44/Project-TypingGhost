@@ -3,9 +3,9 @@
 :root {
   --bg-stage: #090b10;
   --bg-panel: #111520;
-  --color-you: #f59e0b;
-  --color-ghost: #22d3ee;
-  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --color-you: #22d3ee;
+  --color-ghost: #f59e0b;
+  --font-display: 'Syne', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 

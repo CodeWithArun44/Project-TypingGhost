@@ -24,3 +24,8 @@ export function calculateAccuracy(totalKeystrokes: number, backspaces: number): 
   const clean = Math.max(0, totalKeystrokes - backspaces);
   return Math.round((clean / totalKeystrokes) * 100);
 }
+
+export function calcMarkerPct(typedLen: number, totalLen: number): number {
+  if (totalLen <= 0 || typedLen <= 0) return 0;
+  return Math.min(100, Math.round((typedLen / totalLen) * 100));
+}

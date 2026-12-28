@@ -31,3 +31,37 @@ describe('TypingGhost engine', () => {
     expect(hashPassage('hello')).not.toBe(hashPassage('world'));
   });
 });
+
+import { calcMarkerPct } from '../lib/ghostEngine';
+import { getDailyPassage, PASSAGES } from '../data/passages';
+import { isSoundEnabled, setSoundEnabled } from '../lib/soundEngine';
+
+describe('TypingGhost Update 2 helpers', () => {
+  it('calculates runner marker percentage accurately', () => {
+    expect(calcMarkerPct(0, 100)).toBe(0);
+    expect(calcMarkerPct(25, 100)).toBe(25);
+    expect(calcMarkerPct(120, 100)).toBe(100);
+  });
+
+  it('selects daily passage deterministically for a given date', () => {
+    const d1 = new Date('2026-12-28T08:00:00Z');
+    const d2 = new Date('2026-12-28T23:00:00Z');
+    expect(PASSAGES.length).toBeGreaterThanOrEqual(20);
+    expect(getDailyPassage(d1).id).toBe(getDailyPassage(d2).id);
+  });
+
+  it('persists sound mute toggle in storage', () => {
+    const store = new Map<string, string>();
+    const mockStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+    };
+    expect(isSoundEnabled(mockStorage)).toBe(true);
+    setSoundEnabled(false, mockStorage);
+    expect(isSoundEnabled(mockStorage)).toBe(false);
+    setSoundEnabled(true, mockStorage);
+    expect(isSoundEnabled(mockStorage)).toBe(true);
+  });
+});

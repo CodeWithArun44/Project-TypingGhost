@@ -1,0 +1,9 @@
+# TypingGhost Progress
+
+## Update 2
+- **Race Track Redesign (`src/App.tsx`, `index.html`, `src/index.css`)**: Horizontal **You** (Electric Cyan `#22d3ee`) vs **Ghost** (Warm Amber `#f59e0b`) track lanes with spring-animated runner markers, `Syne` display + `JetBrains Mono` typing typography, and a Finish Line results card.
+- **Synthesized Web Audio Sound (`src/lib/soundEngine.ts`)**: Debounced keystroke ticks, mistake thuds, overtake rising/falling tones, and win/loss finish fanfare with persisted mute toggle.
+- **Live Overtake Indicator**: Real-time `"You're ahead by X characters"` / `"Ghost is ahead by X characters"` badge.
+- **20 Passages + Daily Passage (`src/data/passages.ts`)**: Tagged `Easy`, `Medium`, `Hard`, and `Code` with difficulty filter chips and deterministic `getDailyPassage()`.
+- **Your Ghosts Redesign**: Inline SVG WPM trend sparklines (`wpmHistory` up to 10 attempts) and `"Clear this ghost"` with confirm step.
+- **Tests**: Added unit tests for marker %, daily passage determinism, and sound toggle persistence (`6/6` passed).
