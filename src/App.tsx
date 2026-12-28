@@ -611,7 +611,12 @@ export const App: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setPhase('countdown')}
+                  onClick={() => {
+                    if (!customMode) {
+                      setGenerated(generatePassageForDifficulty(difficultyFilter));
+                    }
+                    setPhase('countdown');
+                  }}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold cursor-pointer"
                 >
                   <Zap className="w-3.5 h-3.5" />
