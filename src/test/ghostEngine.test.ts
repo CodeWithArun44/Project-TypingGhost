@@ -111,3 +111,37 @@ describe('TypingGhost Update 4 Time Trial & Shuffle', () => {
     expect(calcRawWpm(360, 120000)).toBe(36);
   });
 });
+
+import {
+  CODE_SNIPPETS,
+  EASY_WORDS,
+  HARD_WORDS,
+  MEDIUM_WORDS,
+  generatePassageForDifficulty,
+} from '../lib/passageGenerator';
+
+describe('TypingGhost Update 5 passage generators', () => {
+  it('has >=150 words in Easy/Medium/Hard pools and >=24 snippets in Code', () => {
+    expect(EASY_WORDS.length).toBeGreaterThanOrEqual(150);
+    expect(MEDIUM_WORDS.length).toBeGreaterThanOrEqual(150);
+    expect(HARD_WORDS.length).toBeGreaterThanOrEqual(150);
+    expect(CODE_SNIPPETS.length).toBeGreaterThanOrEqual(24);
+  });
+
+  it('produces varied, non-repeating passages across 20 consecutive calls per difficulty', () => {
+    for (const diff of ['Easy', 'Medium', 'Hard', 'Code'] as const) {
+      let prev = '';
+      const seen = new Set<string>();
+      for (let i = 0; i < 20; i++) {
+        const res = generatePassageForDifficulty(diff);
+        expect(res.hashKey).not.toBe(prev);
+        if (diff === 'Code') {
+          expect(['Python', 'JavaScript', 'Java', 'C']).toContain(res.language);
+        }
+        seen.add(res.hashKey);
+        prev = res.hashKey;
+      }
+      expect(seen.size).toBeGreaterThan(5);
+    }
+  });
+});

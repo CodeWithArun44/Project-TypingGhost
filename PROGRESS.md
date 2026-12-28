@@ -19,3 +19,12 @@
 - **Time Trial Mode (`src/components/TimeTrialView.tsx`, `src/lib/wordStream.ts`)**: 2-minute free typing speed test using **220** common English words, live WPM + countdown timer, **Start → 3-2-1-GO → Stop** flow, Dexie `timeTrials` table (v2), and **Time Trial History** with personal best WPM. (Duration is fixed at 2 minutes; custom duration options would be a natural next addition.)
 - **Home Mode Selector**: Added **Race Your Ghost** vs **Time Trial (2 Min)** mode cards.
 - **Tests**: Added unit tests for non-repeating passage shuffle, `>=200` common words, varied batch generation, and Time Trial WPM/raw WPM (`10/10` passed).
+
+## Update 5 — Dynamic Difficulty Generators & Filter Bar Cleanup
+- **Removed Dropdown & Shuffle**: Removed the passage-name `<select>` and **Shuffle** button. Selecting or re-clicking any difficulty chip (`All`, `Easy`, `Medium`, `Hard`, `Code`) shows a brief `"Generating a new one for you…"` transition and generates a fresh passage.
+- **Word Pools & Code Bank (`src/lib/passageGenerator.ts`)**:
+  - `EASY_WORDS`: **150** short common words (26-word unique assemblies).
+  - `MEDIUM_WORDS`: **150** longer/hyphenated/apostrophe words with natural commas/periods.
+  - `HARD_WORDS`: **150** irregular/capitalized/symbol-mixed tokens (32-word assemblies).
+  - `CODE_SNIPPETS`: **24** original snippets (6 each for `Python`, `JavaScript`, `Java`, `C`) with language badge and per-snippet `hashKey`.
+- **Tests**: Added unit tests verifying pool sizes (`>=150` / `>=24`), 20 consecutive non-repeating generations per difficulty, and `Code` language labels (`12/12` passed).

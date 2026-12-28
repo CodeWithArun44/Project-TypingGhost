@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { Calendar, List, Play, Shuffle, Square, Trash2, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
+import { Calendar, List, Play, Square, Trash2, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
 import { db } from './db/ghostDb';
-import { PASSAGES, getDailyPassage, pickRandomPassage } from './data/passages';
+import { getDailyPassage } from './data/passages';
+import { generatePassageForDifficulty, type GeneratedPassage } from './lib/passageGenerator';
 import { hashPassage } from './lib/hash';
 import { calcMarkerPct, calculateAccuracy, calculateWpm, replayTimelineAt } from './lib/ghostEngine';
 import { pickAward } from './lib/awards';
@@ -30,7 +31,8 @@ export const App: React.FC = () => {
   const [appMode, setAppMode] = useState<'ghost' | 'trial'>('ghost');
   const [showIntro, setShowIntro] = useState(true);
   const [difficultyFilter, setDifficultyFilter] = useState<Difficulty | 'All'>('All');
-  const [selectedId, setSelectedId] = useState(() => pickRandomPassage().id);
+  const [generated, setGenerated] = useState<GeneratedPassage>(() => generatePassageForDifficulty('All'));
+  const [generating, setGenerating] = useState(false);
   const [customMode, setCustomMode] = useState(false);
   const [customText, setCustomText] = useState('');
   const [showGhostsModal, setShowGhostsModal] = useState(false);
@@ -44,20 +46,16 @@ export const App: React.FC = () => {
   const [flyingEmojis, setFlyingEmojis] = useState<Array<{ id: number; emoji: string }>>([]);
 
   const dailyPassage = useMemo(() => getDailyPassage(), []);
-  const filteredPassages = useMemo(
-    () => (difficultyFilter === 'All' ? PASSAGES : PASSAGES.filter((p) => p.difficulty === difficultyFilter)),
-    [difficultyFilter],
-  );
 
   const activePassage = useMemo(() => {
     if (customMode) {
       const txt = customText.trim() || 'Paste or type your own custom passage above to race.';
-      return { id: 'custom', title: 'Custom Passage', category: 'quote' as const, difficulty: 'Medium' as const, text: txt };
+      return { title: 'Custom Passage', difficulty: 'Medium' as const, text: txt, hashKey: txt };
     }
-    return PASSAGES.find((p) => p.id === selectedId) ?? PASSAGES[0]!;
-  }, [customMode, customText, selectedId]);
+    return generated;
+  }, [customMode, customText, generated]);
 
-  const passageHash = useMemo(() => hashPassage(activePassage.text), [activePassage.text]);
+  const passageHash = useMemo(() => hashPassage(activePassage.hashKey), [activePassage.hashKey]);
 
   const [ghost, setGhost] = useState<GhostRecording | null>(null);
   const [typed, setTyped] = useState('');
@@ -348,7 +346,12 @@ export const App: React.FC = () => {
                 type="button"
                 onClick={() => {
                   setCustomMode(false);
-                  setSelectedId(dailyPassage.id);
+                  setGenerated({
+                    title: dailyPassage.title,
+                    difficulty: dailyPassage.difficulty,
+                    text: dailyPassage.text,
+                    hashKey: dailyPassage.text,
+                  });
                 }}
                 className="text-violet-600 font-bold underline ml-1 cursor-pointer"
               >
@@ -369,56 +372,47 @@ export const App: React.FC = () => {
             </div>
           </section>
 
-          {/* Passage Picker */}
-          <section className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
+          {/* Difficulty Chips (selecting or re-clicking generates a fresh passage) */}
+          <section className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               {DIFFICULTIES.map((d) => (
                 <button
                   key={d}
                   type="button"
-                  onClick={() => setDifficultyFilter(d)}
-                  className={`px-3 py-1 rounded-full text-xs font-bold border-2 cursor-pointer ${
-                    difficultyFilter === d
-                      ? 'bg-violet-600 text-white border-violet-600'
-                      : 'bg-white border-indigo-950/15 text-indigo-950'
+                  onClick={() => {
+                    setCustomMode(false);
+                    setDifficultyFilter(d);
+                    setGenerating(true);
+                    window.setTimeout(() => {
+                      setGenerated(generatePassageForDifficulty(d));
+                      setGenerating(false);
+                    }, 220);
+                  }}
+                  className={`px-4 py-1.5 rounded-full text-xs font-bold border-2 transition cursor-pointer ${
+                    !customMode && difficultyFilter === d
+                      ? 'bg-violet-600 text-white border-violet-600 shadow-sm'
+                      : 'bg-white border-indigo-950/15 text-indigo-950 hover:border-violet-400'
                   }`}
                 >
                   {d}
                 </button>
               ))}
-              <select
-                aria-label="Select passage"
-                value={customMode ? 'custom' : selectedId}
-                onChange={(e) => {
-                  if (e.target.value === 'custom') setCustomMode(true);
-                  else {
-                    setCustomMode(false);
-                    setSelectedId(e.target.value);
-                  }
-                }}
-                className="rounded-xl bg-white border-2 border-indigo-950/15 px-3 py-1 text-xs font-bold"
-              >
-                {filteredPassages.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    [{p.difficulty}] {p.title}
-                  </option>
-                ))}
-                <option value="custom">Paste your own text…</option>
-              </select>
-
               <button
                 type="button"
-                onClick={() => {
-                  setCustomMode(false);
-                  setSelectedId(pickRandomPassage(selectedId).id);
-                }}
-                title="Shuffle passage"
-                aria-label="Shuffle passage"
-                className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-white border-2 border-indigo-950/15 text-xs font-bold hover:border-violet-500 cursor-pointer"
+                onClick={() => setCustomMode((c) => !c)}
+                className={`px-4 py-1.5 rounded-full text-xs font-bold border-2 transition cursor-pointer ${
+                  customMode
+                    ? 'bg-violet-600 text-white border-violet-600'
+                    : 'bg-white border-indigo-950/15 text-indigo-950 hover:border-violet-400'
+                }`}
               >
-                <Shuffle className="w-3.5 h-3.5 text-violet-600" />
-                <span>Shuffle</span>
+                Custom Text
               </button>
+              {activePassage.language && (
+                <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">
+                  {activePassage.language}
+                </span>
+              )}
             </div>
 
             {(phase === 'racing' || phase === 'paused') && (
@@ -534,19 +528,26 @@ export const App: React.FC = () => {
                 data-testid="typing-input"
               />
 
-              {phase === 'ready' && (
-                <div className="flex flex-col items-center justify-center py-6 gap-3 text-center">
-                  <p className="text-sm font-bold text-indigo-950">Get Ready! ({activePassage.title})</p>
-                  <button
-                    type="button"
-                    onClick={() => setPhase('countdown')}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm shadow-lg cursor-pointer"
-                    data-testid="start-race-btn"
-                  >
-                    <Play className="w-4 h-4" />
-                    <span>Start Race</span>
-                  </button>
+              {generating ? (
+                <div className="flex flex-col items-center justify-center py-8 gap-2 text-center">
+                  <GhostMascot color="#a78bfa" label="Generating" size={44} />
+                  <p className="text-xs font-bold text-violet-700">Generating a new one for you…</p>
                 </div>
+              ) : (
+                phase === 'ready' && (
+                  <div className="flex flex-col items-center justify-center py-6 gap-3 text-center">
+                    <p className="text-sm font-bold text-indigo-950">Get Ready! ({activePassage.title})</p>
+                    <button
+                      type="button"
+                      onClick={() => setPhase('countdown')}
+                      className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm shadow-lg cursor-pointer"
+                      data-testid="start-race-btn"
+                    >
+                      <Play className="w-4 h-4" />
+                      <span>Start Race</span>
+                    </button>
+                  </div>
+                )
               )}
 
               {phase === 'countdown' && (
