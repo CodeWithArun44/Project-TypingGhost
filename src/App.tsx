@@ -1,23 +1,32 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MotionConfig, motion } from 'framer-motion';
-import { Calendar, Flag, Ghost, List, RotateCcw, Trash2, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { Calendar, List, Play, Square, Trash2, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
 import { db } from './db/ghostDb';
 import { PASSAGES, getDailyPassage } from './data/passages';
 import { hashPassage } from './lib/hash';
 import { calcMarkerPct, calculateAccuracy, calculateWpm, replayTimelineAt } from './lib/ghostEngine';
+import { pickAward } from './lib/awards';
+import { GhostMascot } from './components/GhostMascot';
+import { GhostIntro } from './components/GhostIntro';
 import {
   isSoundEnabled,
+  playBoing,
+  playCountdownBeep,
   playFinishFanfare,
   playKeyTick,
   playMistakeThud,
   playOvertake,
+  playScratch,
+  playWhistle,
   setSoundEnabled,
 } from './lib/soundEngine';
 import type { Difficulty, GhostRecording, KeyEventRecord } from './types';
 
 const DIFFICULTIES: Array<Difficulty | 'All'> = ['All', 'Easy', 'Medium', 'Hard', 'Code'];
+type RacePhase = 'ready' | 'countdown' | 'racing' | 'paused' | 'finished';
 
 export const App: React.FC = () => {
+  const [showIntro, setShowIntro] = useState(true);
   const [difficultyFilter, setDifficultyFilter] = useState<Difficulty | 'All'>('All');
   const [selectedId, setSelectedId] = useState(PASSAGES[0]!.id);
   const [customMode, setCustomMode] = useState(false);
@@ -27,13 +36,14 @@ export const App: React.FC = () => {
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
   const [confirmClearHash, setConfirmClearHash] = useState<string | null>(null);
 
-  const dailyPassage = useMemo(() => getDailyPassage(), []);
+  const [phase, setPhase] = useState<RacePhase>('ready');
+  const [countdownLabel, setCountdownLabel] = useState<string>('3');
+  const [mistakeFlash, setMistakeFlash] = useState(false);
+  const [flyingEmojis, setFlyingEmojis] = useState<Array<{ id: number; emoji: string }>>([]);
 
+  const dailyPassage = useMemo(() => getDailyPassage(), []);
   const filteredPassages = useMemo(
-    () =>
-      difficultyFilter === 'All'
-        ? PASSAGES
-        : PASSAGES.filter((p) => p.difficulty === difficultyFilter),
+    () => (difficultyFilter === 'All' ? PASSAGES : PASSAGES.filter((p) => p.difficulty === difficultyFilter)),
     [difficultyFilter],
   );
 
@@ -52,76 +62,114 @@ export const App: React.FC = () => {
   const [ghostTyped, setGhostTyped] = useState('');
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
-  const [finished, setFinished] = useState(false);
-  const [saveChoice, setSaveChoice] = useState<'auto' | 'saved' | 'kept'>('auto');
 
   const eventsRef = useRef<KeyEventRecord[]>([]);
   const backspacesRef = useRef(0);
   const totalKeysRef = useRef(0);
+  const streakRef = useRef(0);
   const wasAheadRef = useRef<boolean | null>(null);
+  const hadComebackRef = useRef(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const spawnEmoji = (emoji: string) => {
+    const id = Date.now() + Math.random();
+    setFlyingEmojis((prev) => [...prev.slice(-4), { id, emoji }]);
+    window.setTimeout(() => {
+      setFlyingEmojis((prev) => prev.filter((e) => e.id !== id));
+    }, 900);
+  };
 
   const loadGhosts = async () => {
     const list = await db.ghosts.orderBy('recordedAt').reverse().toArray();
     setAllGhosts(list);
   };
 
-  useEffect(() => {
-    void db.ghosts.get(passageHash).then((g) => setGhost(g ?? null));
-    void loadGhosts();
-    resetAttempt();
-  }, [passageHash]);
-
-  const resetAttempt = () => {
+  const resetToReady = () => {
+    setPhase('ready');
     setTyped('');
     setGhostTyped('');
     setStartedAt(null);
     setElapsedMs(0);
-    setFinished(false);
-    setSaveChoice('auto');
     eventsRef.current = [];
     backspacesRef.current = 0;
     totalKeysRef.current = 0;
+    streakRef.current = 0;
     wasAheadRef.current = null;
+    hadComebackRef.current = false;
   };
 
-  // Real-time RAF loop for both timer and ghost replay
   useEffect(() => {
-    if (startedAt === null || finished) return;
+    void db.ghosts.get(passageHash).then((g) => setGhost(g ?? null));
+    void loadGhosts();
+    resetToReady();
+  }, [passageHash]);
+
+  // 3-2-1-GO countdown
+  useEffect(() => {
+    if (phase !== 'countdown') return;
+    const steps = ['3', '2', '1', 'GO!'];
+    let idx = 0;
+    setCountdownLabel(steps[0]!);
+    playCountdownBeep(false);
+
+    const timer = window.setInterval(() => {
+      idx++;
+      if (idx >= steps.length) {
+        window.clearInterval(timer);
+        setPhase('racing');
+        setStartedAt(performance.now());
+        window.setTimeout(() => inputRef.current?.focus(), 20);
+        return;
+      }
+      setCountdownLabel(steps[idx]!);
+      playCountdownBeep(steps[idx] === 'GO!');
+    }, 650);
+
+    return () => window.clearInterval(timer);
+  }, [phase]);
+
+  // Real-time RAF loop
+  useEffect(() => {
+    if (phase !== 'racing' || startedAt === null) return;
     let rafId = 0;
     const tick = () => {
       const now = performance.now() - startedAt;
       setElapsedMs(now);
-      if (ghost) {
-        setGhostTyped(replayTimelineAt(ghost.events, now));
-      }
+      if (ghost) setGhostTyped(replayTimelineAt(ghost.events, now));
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [startedAt, finished, ghost]);
+  }, [phase, startedAt, ghost]);
 
-  // Live overtake sound cue
+  // Overtake tracker
   useEffect(() => {
-    if (!ghost || startedAt === null || finished) return;
+    if (!ghost || phase !== 'racing') return;
     const ahead = typed.length >= ghostTyped.length;
+    if (!ahead) hadComebackRef.current = true;
     if (wasAheadRef.current !== null && wasAheadRef.current !== ahead) {
       playOvertake(ahead);
+      if (ahead) spawnEmoji('🚀');
     }
     wasAheadRef.current = ahead;
-  }, [typed.length, ghostTyped.length, ghost, startedAt, finished]);
+  }, [typed.length, ghostTyped.length, ghost, phase]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (finished) return;
+    if (phase === 'paused') {
+      // Resume if user keeps typing after misclicking Stop
+      setStartedAt(performance.now() - elapsedMs);
+      setPhase('racing');
+    } else if (phase !== 'racing') {
+      e.preventDefault();
+      return;
+    }
+
     if (e.key === 'Tab' || e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') {
       return;
     }
 
     const nowPerf = performance.now();
     const start = startedAt ?? nowPerf;
-    if (startedAt === null) {
-      setStartedAt(start);
-    }
     const offset = nowPerf - start;
 
     if (e.key === 'Backspace') {
@@ -129,6 +177,7 @@ export const App: React.FC = () => {
       if (typed.length === 0) return;
       backspacesRef.current += 1;
       totalKeysRef.current += 1;
+      streakRef.current = 0;
       eventsRef.current.push({ ch: 'Backspace', t: offset });
       setTyped((prev) => prev.slice(0, -1));
       playMistakeThud();
@@ -143,13 +192,24 @@ export const App: React.FC = () => {
       setTyped(next);
 
       const expected = activePassage.text[typed.length];
-      if (e.key === expected) playKeyTick();
-      else playMistakeThud();
+      if (e.key === expected) {
+        playKeyTick();
+        streakRef.current += 1;
+        if (streakRef.current > 0 && streakRef.current % 10 === 0) {
+          spawnEmoji(['🔥', '⚡', '✨'][streakRef.current % 3]!);
+        }
+      } else {
+        playMistakeThud();
+        streakRef.current = 0;
+        setMistakeFlash(true);
+        spawnEmoji('💥');
+        window.setTimeout(() => setMistakeFlash(false), 350);
+      }
 
       if (next.length >= activePassage.text.length && next === activePassage.text) {
         const finalMs = offset;
         setElapsedMs(finalMs);
-        setFinished(true);
+        setPhase('finished');
         const wpm = calculateWpm(activePassage.text.length, finalMs);
         const accuracy = calculateAccuracy(totalKeysRef.current, backspacesRef.current);
         const won = !ghost || finalMs < ghost.durationMs;
@@ -170,7 +230,6 @@ export const App: React.FC = () => {
           };
           void db.ghosts.put(rec).then(() => {
             setGhost(rec);
-            setSaveChoice('saved');
             void loadGhosts();
           });
         } else if (ghost) {
@@ -184,54 +243,34 @@ export const App: React.FC = () => {
     }
   };
 
-  const forceSaveNewGhost = async () => {
-    const wpm = calculateWpm(activePassage.text.length, elapsedMs);
-    const accuracy = calculateAccuracy(totalKeysRef.current, backspacesRef.current);
-    const nextHistory = [...(ghost?.wpmHistory ?? []), wpm].slice(-10);
-    const rec: GhostRecording = {
-      passageHash,
-      title: activePassage.title,
-      text: activePassage.text,
-      events: eventsRef.current,
-      durationMs: elapsedMs,
-      wpm,
-      accuracy,
-      recordedAt: Date.now(),
-      wpmHistory: nextHistory,
-    };
-    await db.ghosts.put(rec);
-    setGhost(rec);
-    setSaveChoice('saved');
-    void loadGhosts();
-  };
-
-  const clearGhost = async (hash: string) => {
-    await db.ghosts.delete(hash);
-    if (hash === passageHash) setGhost(null);
-    setConfirmClearHash(null);
-    void loadGhosts();
-  };
-
   const yourPct = calcMarkerPct(typed.length, activePassage.text.length);
   const ghostPct = ghost ? calcMarkerPct(ghostTyped.length, activePassage.text.length) : 0;
-
   const yourWpm = calculateWpm(typed.length, elapsedMs);
   const yourAcc = calculateAccuracy(totalKeysRef.current, backspacesRef.current);
-  const beatGhost = ghost ? elapsedMs < ghost.durationMs : false;
-  const diffSec = ghost ? Math.abs((elapsedMs - ghost.durationMs) / 1000).toFixed(2) : '0.00';
-  const charDiff = typed.length - ghostTyped.length;
+  const beatGhost = ghost ? elapsedMs < ghost.durationMs : true;
+  const diffSecNum = ghost ? Math.abs((elapsedMs - ghost.durationMs) / 1000) : 0;
+  const award = pickAward({
+    won: beatGhost,
+    diffSec: diffSecNum,
+    accuracy: yourAcc,
+    wpm: yourWpm,
+    hadComeback: hadComebackRef.current,
+  });
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen flex flex-col">
-        <header className="max-w-5xl w-full mx-auto px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10">
+        <AnimatePresence>
+          {showIntro && <GhostIntro onDone={() => setShowIntro(false)} />}
+        </AnimatePresence>
+
+        {/* Header */}
+        <header className="max-w-5xl w-full mx-auto px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-indigo-950/10">
           <div className="flex items-center gap-2.5">
-            <span className="h-9 w-9 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-400">
-              <Ghost className="w-5 h-5" />
-            </span>
+            <GhostMascot color="#a78bfa" label="TypingGhost" size={38} />
             <div>
-              <h1 className="font-bold text-lg tracking-tight leading-none">TypingGhost</h1>
-              <p className="text-[11px] text-slate-400">Horizontal Race Track</p>
+              <h1 className="font-bold text-xl tracking-tight text-indigo-950 leading-none">TypingGhost</h1>
+              <p className="text-[11px] font-semibold text-violet-700">Ghost Party Typing Race</p>
             </div>
           </div>
 
@@ -243,65 +282,72 @@ export const App: React.FC = () => {
                 setSoundOn(next);
                 setSoundEnabled(next);
               }}
-              aria-label={soundOn ? 'Mute sound effects' : 'Unmute sound effects'}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-400"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border-2 border-indigo-950/15 text-xs font-bold cursor-pointer"
               data-testid="sound-toggle-btn"
             >
-              {soundOn ? <Volume2 className="w-3.5 h-3.5 text-cyan-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
+              {soundOn ? <Volume2 className="w-3.5 h-3.5 text-violet-600" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
               <span>{soundOn ? 'Sound On' : 'Muted'}</span>
             </button>
-
             <button
               type="button"
               onClick={() => setShowGhostsModal((s) => !s)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-400"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border-2 border-indigo-950/15 text-xs font-bold cursor-pointer"
             >
-              <List className="w-3.5 h-3.5 text-amber-400" />
+              <List className="w-3.5 h-3.5 text-orange-500" />
               <span>Your Ghosts ({allGhosts.length})</span>
             </button>
           </div>
         </header>
 
-        <main className="flex-1 max-w-5xl w-full mx-auto px-5 py-6 space-y-5">
-          {/* Daily Passage Banner */}
-          <section className="rounded-2xl bg-gradient-to-r from-cyan-500/10 via-[#111520] to-amber-500/10 border border-white/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <main className="flex-1 max-w-5xl w-full mx-auto px-5 py-5 space-y-5">
+          {/* Daily Passage + Soundboard */}
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border-2 border-indigo-950/10 p-3.5 shadow-sm">
             <div className="flex items-center gap-2 text-xs">
-              <Calendar className="w-4 h-4 text-cyan-400" />
-              <span className="font-bold uppercase tracking-wider text-cyan-400">Daily Passage:</span>
-              <span className="font-semibold text-white">{dailyPassage.title}</span>
-              <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px]">{dailyPassage.difficulty}</span>
+              <Calendar className="w-4 h-4 text-violet-600" />
+              <span className="font-bold text-violet-700">Daily:</span>
+              <span className="font-bold">{dailyPassage.title}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomMode(false);
+                  setSelectedId(dailyPassage.id);
+                }}
+                className="text-violet-600 font-bold underline ml-1 cursor-pointer"
+              >
+                Load
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setCustomMode(false);
-                setSelectedId(dailyPassage.id);
-                inputRef.current?.focus();
-              }}
-              className="text-xs font-bold text-cyan-400 hover:underline cursor-pointer"
-            >
-              Race Daily →
-            </button>
+            <div className="flex items-center gap-1.5 text-xs font-bold">
+              <span className="text-slate-500 mr-1">Soundboard:</span>
+              <button type="button" onClick={playWhistle} className="px-2.5 py-1 rounded-lg bg-sky-100 text-sky-900 hover:bg-sky-200 cursor-pointer">
+                Whistle
+              </button>
+              <button type="button" onClick={playBoing} className="px-2.5 py-1 rounded-lg bg-lime-100 text-lime-900 hover:bg-lime-200 cursor-pointer">
+                Boing!
+              </button>
+              <button type="button" onClick={playScratch} className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 hover:bg-rose-200 cursor-pointer">
+                Scratch
+              </button>
+            </div>
           </section>
 
-          {/* Difficulty Filter & Passage Picker */}
-          <section className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
+          {/* Passage Picker */}
+          <section className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               {DIFFICULTIES.map((d) => (
                 <button
                   key={d}
                   type="button"
                   onClick={() => setDifficultyFilter(d)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${
+                  className={`px-3 py-1 rounded-full text-xs font-bold border-2 cursor-pointer ${
                     difficultyFilter === d
-                      ? 'bg-cyan-400 text-slate-950 border-cyan-400'
-                      : 'border-white/15 text-slate-300 hover:bg-white/5'
+                      ? 'bg-violet-600 text-white border-violet-600'
+                      : 'bg-white border-indigo-950/15 text-indigo-950'
                   }`}
                 >
                   {d}
                 </button>
               ))}
-
               <select
                 aria-label="Select passage"
                 value={customMode ? 'custom' : selectedId}
@@ -312,7 +358,7 @@ export const App: React.FC = () => {
                     setSelectedId(e.target.value);
                   }
                 }}
-                className="rounded-xl bg-[#111520] border border-white/15 px-3 py-1.5 text-xs font-semibold text-white"
+                className="rounded-xl bg-white border-2 border-indigo-950/15 px-3 py-1 text-xs font-bold"
               >
                 {filteredPassages.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -321,28 +367,18 @@ export const App: React.FC = () => {
                 ))}
                 <option value="custom">Paste your own text…</option>
               </select>
-
-              <button
-                type="button"
-                onClick={() => {
-                  resetAttempt();
-                  inputRef.current?.focus();
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset</span>
-              </button>
             </div>
 
-            {ghost && startedAt !== null && !finished && (
-              <div className="text-xs font-bold px-3 py-1 rounded-full bg-white/5 border border-white/10">
-                {charDiff >= 0 ? (
-                  <span className="text-cyan-400">You&rsquo;re ahead by {charDiff} characters</span>
-                ) : (
-                  <span className="text-amber-400">Ghost is ahead by {Math.abs(charDiff)} characters</span>
-                )}
-              </div>
+            {(phase === 'racing' || phase === 'paused') && (
+              <button
+                type="button"
+                onClick={() => setPhase('paused')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-500 text-white text-xs font-bold cursor-pointer"
+                data-testid="stop-race-btn"
+              >
+                <Square className="w-3.5 h-3.5" />
+                <span>Stop</span>
+              </button>
             )}
           </section>
 
@@ -352,254 +388,238 @@ export const App: React.FC = () => {
               onChange={(e) => setCustomText(e.target.value)}
               placeholder="Paste your own passage here..."
               rows={2}
-              className="w-full rounded-2xl bg-[#111520] border border-white/15 p-3.5 text-sm font-mono-type text-white focus:outline-none focus:border-cyan-400"
+              className="w-full rounded-2xl bg-white border-2 border-indigo-950/15 p-3 text-sm font-mono-type"
             />
           )}
 
-          {/* Horizontal Race Track Lanes */}
-          <section className="rounded-3xl bg-[#111520] border border-white/12 p-5 space-y-4 shadow-2xl">
-            {/* YOU Lane */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-bold">
-                <span className="text-cyan-400">YOU · {yourWpm} WPM</span>
-                <span className="text-slate-400">{(elapsedMs / 1000).toFixed(1)}s · {yourPct}%</span>
-              </div>
-              <div className="relative h-7 rounded-full bg-slate-900 border border-cyan-500/25 overflow-hidden flex items-center px-2">
-                <div className="absolute inset-x-3 border-t border-dashed border-white/10" />
-                <motion.div
-                  animate={{ left: `calc(${yourPct}% - 12px)` }}
-                  transition={{ type: 'spring', stiffness: 260, damping: 26 }}
-                  className="relative z-10 w-5 h-5 rounded-full bg-cyan-400 shadow-lg shadow-cyan-400/50 flex items-center justify-center text-[10px] font-black text-slate-950"
+          {/* Mascot Party Arena */}
+          <section className="relative rounded-3xl bg-white border-2 border-indigo-950/15 p-5 space-y-4 shadow-md overflow-hidden">
+            {/* Flying Emoji Reactions */}
+            <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center gap-3 z-20">
+              {flyingEmojis.map((fe) => (
+                <motion.span
+                  key={fe.id}
+                  initial={{ opacity: 0, y: 10, scale: 0.6 }}
+                  animate={{ opacity: [0, 1, 0], y: -28, scale: 1.3 }}
+                  transition={{ duration: 0.85 }}
+                  className="text-2xl"
                 >
-                  Y
-                </motion.div>
-              </div>
+                  {fe.emoji}
+                </motion.span>
+              ))}
             </div>
 
-            {/* GHOST Lane */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-bold">
-                <span className="text-amber-400">
-                  {ghost ? `GHOST · ${ghost.wpm} WPM` : 'GHOST · No recording yet'}
-                </span>
-                <span className="text-slate-400">{ghost ? `${ghostPct}%` : 'Type once to record'}</span>
-              </div>
-              <div className="relative h-7 rounded-full bg-slate-900 border border-amber-500/25 overflow-hidden flex items-center px-2">
-                <div className="absolute inset-x-3 border-t border-dashed border-white/10" />
-                <motion.div
-                  animate={{ left: `calc(${ghostPct}% - 12px)` }}
-                  transition={{ type: 'spring', stiffness: 260, damping: 26 }}
-                  className="relative z-10 w-5 h-5 rounded-full bg-amber-400 shadow-lg shadow-amber-400/50 flex items-center justify-center text-[10px] font-black text-slate-950"
-                >
-                  G
-                </motion.div>
-              </div>
-            </div>
-          </section>
-
-          {/* Typing Arena */}
-          <section
-            onClick={() => inputRef.current?.focus()}
-            className="rounded-3xl bg-[#111520] border border-white/12 p-6 sm:p-8 space-y-6 cursor-text shadow-2xl"
-          >
-            <input
-              ref={inputRef}
-              type="text"
-              value={typed}
-              onChange={() => {}}
-              onKeyDown={handleKeyDown}
-              autoFocus
-              aria-label="Typing area"
-              className="sr-only"
-              data-testid="typing-input"
-            />
-
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-400">
-                You (Click here &amp; type)
-              </p>
-              <p className="font-mono-type text-lg sm:text-xl leading-relaxed tracking-wide">
-                {activePassage.text.split('').map((ch, idx) => {
-                  const userCh = typed[idx];
-                  let cls = 'text-slate-500';
-                  if (userCh !== undefined) {
-                    cls = userCh === ch ? 'text-slate-100' : 'text-rose-400 bg-rose-500/20 rounded';
-                  }
-                  const isCaret = idx === typed.length && !finished;
-                  return (
-                    <span
-                      key={idx}
-                      className={`${cls} ${isCaret ? 'border-l-2 border-cyan-400 animate-pulse' : ''}`}
-                    >
-                      {ch}
-                    </span>
-                  );
-                })}
-              </p>
-            </div>
-
-            {ghost && (
-              <div className="space-y-1.5 pt-4 border-t border-white/10">
-                <p className="text-[11px] font-bold uppercase tracking-widest text-amber-400">
-                  Ghost Replay
-                </p>
-                <p className="font-mono-type text-base sm:text-lg leading-relaxed tracking-wide opacity-85">
-                  {activePassage.text.split('').map((ch, idx) => {
-                    const gCh = ghostTyped[idx];
-                    let cls = 'text-slate-600';
-                    if (gCh !== undefined) {
-                      cls = gCh === ch ? 'text-amber-300' : 'text-rose-300/70';
-                    }
-                    const isCaret = idx === ghostTyped.length && startedAt !== null && !finished;
-                    return (
-                      <span
-                        key={idx}
-                        className={`${cls} ${isCaret ? 'border-l-2 border-amber-400' : ''}`}
-                      >
-                        {ch}
-                      </span>
-                    );
-                  })}
-                </p>
-              </div>
-            )}
-          </section>
-
-          {/* Finish Line Results Card */}
-          {finished && (
-            <motion.section
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="rounded-3xl bg-gradient-to-br from-[#131a28] to-[#0d111a] border border-cyan-400/40 p-6 space-y-5 shadow-2xl"
-              data-testid="results-panel"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-                <div className="flex items-center gap-2.5">
-                  {beatGhost || !ghost ? (
-                    <Trophy className="w-6 h-6 text-cyan-400" />
-                  ) : (
-                    <Flag className="w-6 h-6 text-amber-400" />
-                  )}
-                  <h2 className="text-xl font-extrabold">
-                    {!ghost || saveChoice === 'saved'
-                      ? 'Finish Line · Ghost Recorded!'
-                      : beatGhost
-                        ? `Finish Line · You won by ${diffSec}s!`
-                        : `Finish Line · Ghost won by ${diffSec}s!`}
-                  </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="rounded-2xl bg-violet-50 border-2 border-violet-200 p-3 flex items-center gap-3">
+                <GhostMascot color="#8b5cf6" label="You" mistake={mistakeFlash} size={46} />
+                <div className="flex-1">
+                  <div className="flex justify-between text-xs font-bold text-violet-900">
+                    <span>YOU · {yourWpm} WPM</span>
+                    <span>{yourPct}%</span>
+                  </div>
+                  <div className="h-3 rounded-full bg-violet-200 mt-1.5 overflow-hidden">
+                    <div className="h-full bg-violet-600 transition-[width] duration-75" style={{ width: `${yourPct}%` }} />
+                  </div>
                 </div>
+              </div>
+
+              <div className="rounded-2xl bg-orange-50 border-2 border-orange-200 p-3 flex items-center gap-3">
+                <GhostMascot color="#fb923c" label="Ghost" size={46} />
+                <div className="flex-1">
+                  <div className="flex justify-between text-xs font-bold text-orange-900">
+                    <span>{ghost ? `GHOST · ${ghost.wpm} WPM` : 'GHOST · Waiting'}</span>
+                    <span>{ghost ? `${ghostPct}%` : '0%'}</span>
+                  </div>
+                  <div className="h-3 rounded-full bg-orange-200 mt-1.5 overflow-hidden">
+                    <div className="h-full bg-orange-500 transition-[width] duration-75" style={{ width: `${ghostPct}%` }} />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Stop Confirmation Banner */}
+            {phase === 'paused' && (
+              <div className="rounded-2xl bg-rose-50 border-2 border-rose-300 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-rose-900">Stop this race? Progress won&rsquo;t be saved.</span>
                 <div className="flex gap-2">
-                  {ghost && !beatGhost && saveChoice !== 'saved' && (
-                    <button
-                      type="button"
-                      onClick={() => void forceSaveNewGhost()}
-                      className="px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold cursor-pointer"
-                    >
-                      Save as new ghost anyway
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={() => {
-                      resetAttempt();
+                      setStartedAt(performance.now() - elapsedMs);
+                      setPhase('racing');
                       inputRef.current?.focus();
                     }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-400 text-slate-950 text-xs font-extrabold cursor-pointer"
+                    className="px-3 py-1 rounded-lg bg-white border border-rose-300 font-bold cursor-pointer"
                   >
-                    <Zap className="w-3.5 h-3.5" />
-                    <span>Race Again</span>
+                    Resume
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetToReady}
+                    className="px-3 py-1 rounded-lg bg-rose-500 text-white font-bold cursor-pointer"
+                  >
+                    Confirm Stop
                   </button>
                 </div>
               </div>
+            )}
 
+            {/* Typing Area or Ready / Countdown Overlay */}
+            <div
+              onClick={() => {
+                if (phase === 'racing') inputRef.current?.focus();
+              }}
+              className="relative rounded-2xl bg-amber-50/70 border-2 border-indigo-950/10 p-5 min-h-[140px]"
+            >
+              <input
+                ref={inputRef}
+                type="text"
+                value={typed}
+                onChange={() => {}}
+                onKeyDown={handleKeyDown}
+                aria-label="Typing area"
+                className="sr-only"
+                data-testid="typing-input"
+              />
+
+              {phase === 'ready' && (
+                <div className="flex flex-col items-center justify-center py-6 gap-3 text-center">
+                  <p className="text-sm font-bold text-indigo-950">Get Ready! ({activePassage.title})</p>
+                  <button
+                    type="button"
+                    onClick={() => setPhase('countdown')}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm shadow-lg cursor-pointer"
+                    data-testid="start-race-btn"
+                  >
+                    <Play className="w-4 h-4" />
+                    <span>Start Race</span>
+                  </button>
+                </div>
+              )}
+
+              {phase === 'countdown' && (
+                <div className="flex items-center justify-center py-8" data-testid="countdown-overlay">
+                  <motion.span
+                    key={countdownLabel}
+                    initial={{ scale: 0.5, opacity: 0 }}
+                    animate={{ scale: 1.15, opacity: 1 }}
+                    className="text-5xl font-extrabold text-violet-600"
+                  >
+                    {countdownLabel}
+                  </motion.span>
+                </div>
+              )}
+
+              {(phase === 'racing' || phase === 'paused' || phase === 'finished') && (
+                <div className="space-y-4">
+                  <p className="font-mono-type text-lg leading-relaxed">
+                    {activePassage.text.split('').map((ch, idx) => {
+                      const userCh = typed[idx];
+                      let cls = 'text-slate-400';
+                      if (userCh !== undefined) {
+                        cls = userCh === ch ? 'text-indigo-950 font-medium' : 'text-rose-600 bg-rose-200 rounded';
+                      }
+                      const isCaret = idx === typed.length && phase === 'racing';
+                      return (
+                        <span key={idx} className={`${cls} ${isCaret ? 'border-l-2 border-violet-600 animate-pulse' : ''}`}>
+                          {ch}
+                        </span>
+                      );
+                    })}
+                  </p>
+                  {ghost && (
+                    <p className="font-mono-type text-sm text-orange-600/80 border-t border-indigo-950/10 pt-2">
+                      Ghost: {ghostTyped || '...'}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Comedic Awards Ceremony */}
+          {phase === 'finished' && (
+            <motion.section
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="rounded-3xl bg-white border-2 border-violet-400 p-6 space-y-4 shadow-xl"
+              data-testid="results-panel"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="text-4xl">{award.emoji}</span>
+                  <div>
+                    <h2 className="text-xl font-extrabold text-indigo-950 flex items-center gap-2">
+                      <Trophy className="w-5 h-5 text-amber-500" />
+                      <span>Award: {award.title}</span>
+                    </h2>
+                    <p className="text-xs font-semibold text-violet-700">{award.subtitle}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPhase('countdown')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold cursor-pointer"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>Race Again</span>
+                </button>
+              </div>
               <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="rounded-2xl bg-black/35 p-4">
-                  <p className="text-[11px] text-slate-400 uppercase">Your WPM</p>
-                  <p className="text-3xl font-extrabold text-cyan-400">{yourWpm}</p>
+                <div className="rounded-2xl bg-violet-50 p-3">
+                  <p className="text-[11px] font-bold text-violet-700 uppercase">WPM</p>
+                  <p className="text-2xl font-extrabold text-indigo-950">{yourWpm}</p>
                 </div>
-                <div className="rounded-2xl bg-black/35 p-4">
-                  <p className="text-[11px] text-slate-400 uppercase">Accuracy</p>
-                  <p className="text-3xl font-extrabold text-emerald-400">{yourAcc}%</p>
+                <div className="rounded-2xl bg-emerald-50 p-3">
+                  <p className="text-[11px] font-bold text-emerald-700 uppercase">Accuracy</p>
+                  <p className="text-2xl font-extrabold text-indigo-950">{yourAcc}%</p>
                 </div>
-                <div className="rounded-2xl bg-black/35 p-4">
-                  <p className="text-[11px] text-slate-400 uppercase">Time</p>
-                  <p className="text-3xl font-extrabold text-white">{(elapsedMs / 1000).toFixed(2)}s</p>
+                <div className="rounded-2xl bg-amber-50 p-3">
+                  <p className="text-[11px] font-bold text-amber-700 uppercase">Time</p>
+                  <p className="text-2xl font-extrabold text-indigo-950">{(elapsedMs / 1000).toFixed(2)}s</p>
                 </div>
               </div>
             </motion.section>
           )}
 
-          {/* Your Ghosts Modal with Sparkline & Clear */}
+          {/* Your Ghosts Modal */}
           {showGhostsModal && (
-            <section className="rounded-3xl bg-[#111520] border border-white/15 p-5 space-y-3">
+            <section className="rounded-3xl bg-white border-2 border-indigo-950/15 p-5 space-y-3 shadow-md">
               <div className="flex items-center justify-between">
-                <h2 className="font-bold text-sm uppercase tracking-wider text-amber-400">
-                  Saved Ghosts ({allGhosts.length})
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setShowGhostsModal(false)}
-                  className="text-xs text-slate-400 hover:text-white cursor-pointer"
-                >
+                <h2 className="font-bold text-sm uppercase text-violet-700">Saved Ghosts ({allGhosts.length})</h2>
+                <button type="button" onClick={() => setShowGhostsModal(false)} className="text-xs font-bold text-slate-500 cursor-pointer">
                   Close
                 </button>
               </div>
-              {allGhosts.length === 0 ? (
-                <p className="text-xs text-slate-500">Complete any passage once to save your first ghost.</p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {allGhosts.map((g) => {
-                    const hist = g.wpmHistory && g.wpmHistory.length > 1 ? g.wpmHistory : null;
-                    const maxW = hist ? Math.max(...hist, 1) : 1;
-                    const minW = hist ? Math.min(...hist) : 0;
-                    const pts = hist
-                      ? hist
-                          .map((v, i) => {
-                            const x = (i / (hist.length - 1)) * 72;
-                            const y = 20 - ((v - minW) / Math.max(1, maxW - minW)) * 16;
-                            return `${x.toFixed(1)},${y.toFixed(1)}`;
-                          })
-                          .join(' ')
-                      : '';
-
-                    return (
-                      <div key={g.passageHash} className="rounded-2xl bg-black/35 border border-white/10 p-3.5 flex items-center justify-between gap-3 text-xs">
-                        <div className="min-w-0">
-                          <p className="font-bold truncate">{g.title}</p>
-                          <p className="text-amber-400 font-mono-type mt-0.5">
-                            {g.wpm} WPM · {(g.durationMs / 1000).toFixed(2)}s
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          {hist && (
-                            <svg width="76" height="24" className="text-cyan-400" aria-label="WPM trend sparkline">
-                              <polyline fill="none" stroke="currentColor" strokeWidth="2" points={pts} />
-                            </svg>
-                          )}
-                          {confirmClearHash === g.passageHash ? (
-                            <button
-                              type="button"
-                              onClick={() => void clearGhost(g.passageHash)}
-                              className="px-2 py-1 rounded bg-rose-500 text-white font-bold cursor-pointer"
-                            >
-                              Confirm
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmClearHash(g.passageHash)}
-                              aria-label="Clear this ghost"
-                              className="p-1.5 text-slate-400 hover:text-rose-400 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {allGhosts.map((g) => (
+                  <div key={g.passageHash} className="rounded-xl bg-amber-50 border border-indigo-950/10 p-3 flex items-center justify-between text-xs">
+                    <div>
+                      <p className="font-bold">{g.title}</p>
+                      <p className="text-orange-600 font-mono-type">{g.wpm} WPM · {(g.durationMs / 1000).toFixed(2)}s</p>
+                    </div>
+                    {confirmClearHash === g.passageHash ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void db.ghosts.delete(g.passageHash).then(() => {
+                            if (g.passageHash === passageHash) setGhost(null);
+                            setConfirmClearHash(null);
+                            void loadGhosts();
+                          });
+                        }}
+                        className="px-2 py-1 rounded bg-rose-500 text-white font-bold cursor-pointer"
+                      >
+                        Confirm
+                      </button>
+                    ) : (
+                      <button type="button" onClick={() => setConfirmClearHash(g.passageHash)} className="p-1 text-slate-500 hover:text-rose-500 cursor-pointer">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
             </section>
           )}
         </main>

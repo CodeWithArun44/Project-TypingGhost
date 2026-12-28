@@ -65,3 +65,14 @@ describe('TypingGhost Update 2 helpers', () => {
     expect(isSoundEnabled(mockStorage)).toBe(true);
   });
 });
+
+import { pickAward } from '../lib/awards';
+
+describe('TypingGhost Update 3 awards', () => {
+  it('picks comedic award titles from performance stats', () => {
+    expect(pickAward({ won: true, diffSec: 4, accuracy: 95, wpm: 60, hadComeback: false }).title).toBe('Ghost Got Spooked');
+    expect(pickAward({ won: true, diffSec: 1, accuracy: 96, wpm: 65, hadComeback: true }).title).toBe('Comeback Kid');
+    expect(pickAward({ won: false, diffSec: 2, accuracy: 80, wpm: 50, hadComeback: false }).title).toBe('Oops-Prone');
+    expect(pickAward({ won: false, diffSec: 1, accuracy: 98, wpm: 80, hadComeback: false }).title).toBe('Fastest Fingers');
+  });
+});

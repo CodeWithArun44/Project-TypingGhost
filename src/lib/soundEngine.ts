@@ -82,3 +82,28 @@ export function playFinishFanfare(won: boolean): void {
     playTone(392, 0.14, 'sine', 0.07, 440);
   }
 }
+
+export function playCountdownBeep(isGo = false): void {
+  playTone(isGo ? 880 : 440, isGo ? 0.2 : 0.1, isGo ? 'triangle' : 'sine', 0.08, isGo ? 1100 : undefined);
+}
+
+export function playMechClack(): void {
+  const freq = 340 + Math.floor(Math.random() * 140);
+  playTone(freq, 0.028, 'square', 0.025);
+}
+
+export function playBoo(): void {
+  playTone(320, 0.24, 'sine', 0.08, 540);
+}
+
+export function playWhistle(): void {
+  playTone(420, 0.28, 'sine', 0.08, 1250);
+}
+
+export function playBoing(): void {
+  playTone(180, 0.25, 'triangle', 0.1, 620);
+}
+
+export function playScratch(): void {
+  playTone(680, 0.12, 'sawtooth', 0.06, 160);
+}

@@ -1,22 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  --bg-stage: #090b10;
-  --bg-panel: #111520;
-  --color-you: #22d3ee;
-  --color-ghost: #f59e0b;
-  --font-display: 'Syne', system-ui, sans-serif;
+  --bg-party: #fffbeb;
+  --font-display: 'Fredoka', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
 @layer base {
   body {
     font-family: var(--font-display);
-    background-color: var(--bg-stage);
-    color: #f1f5f9;
+    background-color: var(--bg-party);
+    color: #1e1b4b;
     background-image:
-      radial-gradient(ellipse 60% 40% at 20% 0%, rgba(245, 158, 11, 0.1), transparent 60%),
-      radial-gradient(ellipse 60% 40% at 80% 0%, rgba(34, 211, 238, 0.1), transparent 60%);
+      radial-gradient(circle at 12% 10%, rgba(124, 58, 237, 0.12), transparent 45%),
+      radial-gradient(circle at 88% 15%, rgba(249, 115, 22, 0.14), transparent 45%),
+      radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.12), transparent 50%);
     min-height: 100vh;
   }
 
