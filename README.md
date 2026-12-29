@@ -17,3 +17,6 @@ npm run build    # Production build
 
 ## Deployment
 See [DEPLOY.md](./DEPLOY.md) for GitHub Pages deployment steps.
+
+## Live Demo
+- **Vercel**: https://project-typingghost.vercel.app
