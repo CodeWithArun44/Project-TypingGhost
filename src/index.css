@@ -1,7 +1,10 @@
 @import "tailwindcss";
 
 :root {
-  --bg-party: #fffbeb;
+  --bg-arcade: #f8fafc;
+  --accent-you: #7c3aed;
+  --accent-ghost: #fb7185;
+  --ink: #1e1b4b;
   --font-display: 'Fredoka', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
@@ -9,12 +12,11 @@
 @layer base {
   body {
     font-family: var(--font-display);
-    background-color: var(--bg-party);
-    color: #1e1b4b;
+    background-color: var(--bg-arcade);
+    color: var(--ink);
     background-image:
-      radial-gradient(circle at 12% 10%, rgba(124, 58, 237, 0.12), transparent 45%),
-      radial-gradient(circle at 88% 15%, rgba(249, 115, 22, 0.14), transparent 45%),
-      radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.12), transparent 50%);
+      radial-gradient(circle at 12% 10%, rgba(124, 58, 237, 0.1), transparent 45%),
+      radial-gradient(circle at 88% 15%, rgba(251, 113, 133, 0.12), transparent 45%);
     min-height: 100vh;
   }
 

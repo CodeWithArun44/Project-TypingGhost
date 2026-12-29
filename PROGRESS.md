@@ -36,3 +36,11 @@
   - Added `whitespace-pre-wrap` to the typing `<p>` so Code indentation and newlines are preserved.
   - Added dev-mode `console.log('[TypingGhost] Generated:', ...)` on every chip click.
   - All 24 Code snippets are 5–10 line medium/hard algorithms (`Python`, `JavaScript`, `Java`, `C`).
+
+## Update 7 — Unified Mascot, Arcade Light Palette, Replay Theater & Ghost vs Ghost
+- **Color Direction**: Chosen **(a) Playful Arcade Light** (`#f8fafc` off-white, `#7c3aed` Electric Violet for You, `#fb7185` Hot Coral for Ghost, `#1e1b4b` deep indigo ink).
+- **One Ghost Mascot (`src/components/GhostMascot.tsx`)**: Added `state="idle|focused|happy|spooked|sad"` used across the header, You/Ghost lanes, Results, Replay Theater, and Ghost vs Ghost.
+- **Live Ahead/Behind Callout**: Centered badge between lanes showing `"You're ahead by X characters!"` / `"Ghost is ahead by X characters!"`.
+- **Ghost Replay Theater (`src/components/ReplayTheaterModal.tsx` + `src/lib/replayCommentary.ts`)**: Solo ghost playback with `0.5x / 1x / 2x` speed control and auto-generated commentary (e.g. `"Flawless run — not a single backspace!"`, `"Past-you froze for 2.3 seconds at ..."`).
+- **Ghost vs Ghost (`src/components/GhostVsGhostView.tsx`)**: Spectate mode appearing when 2+ attempts exist for a passage.
+- **Tests**: Added unit tests for `generateReplayCommentary` (`14/14` passed).

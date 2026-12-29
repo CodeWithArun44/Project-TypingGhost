@@ -145,3 +145,28 @@ describe('TypingGhost Update 5 passage generators', () => {
     }
   });
 });
+
+import { generateReplayCommentary } from '../lib/replayCommentary';
+
+describe('TypingGhost Update 7 replay commentary', () => {
+  it('picks flawless run when there are zero backspaces', () => {
+    const evs: KeyEventRecord[] = [
+      { ch: 'a', t: 100 },
+      { ch: 'b', t: 200 },
+      { ch: 'c', t: 300 },
+    ];
+    expect(generateReplayCommentary(evs, 'abc')).toContain('Flawless run');
+  });
+
+  it('names the word at the longest pause when a >=1.5s pause occurs', () => {
+    const evs: KeyEventRecord[] = [
+      { ch: 'h', t: 100 },
+      { ch: 'i', t: 200 },
+      { ch: ' ', t: 300 },
+      { ch: 'z', t: 2600 },
+      { ch: 'Backspace', t: 2700 },
+    ];
+    const msg = generateReplayCommentary(evs, 'hi zealous');
+    expect(msg).toContain('2.3 seconds');
+  });
+});

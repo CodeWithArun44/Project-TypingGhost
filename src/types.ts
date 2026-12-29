@@ -17,6 +17,7 @@ export interface GhostRecording {
   accuracy: number;
   recordedAt: number;
   wpmHistory?: number[];
+  attempts?: GhostRecording[];
 }
 
 export interface Passage {

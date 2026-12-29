@@ -10,6 +10,8 @@ import { pickAward } from './lib/awards';
 import { GhostMascot } from './components/GhostMascot';
 import { GhostIntro } from './components/GhostIntro';
 import { TimeTrialView } from './components/TimeTrialView';
+import { ReplayTheaterModal } from './components/ReplayTheaterModal';
+import { GhostVsGhostView } from './components/GhostVsGhostView';
 import {
   isSoundEnabled,
   playBoing,
@@ -58,6 +60,7 @@ export const App: React.FC = () => {
   const [customMode, setCustomMode] = useState(false);
   const [customText, setCustomText] = useState('');
   const [showGhostsModal, setShowGhostsModal] = useState(false);
+  const [replayTarget, setReplayTarget] = useState<GhostRecording | null>(null);
   const [allGhosts, setAllGhosts] = useState<GhostRecording[]>([]);
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
   const [confirmClearHash, setConfirmClearHash] = useState<string | null>(null);
@@ -239,24 +242,29 @@ export const App: React.FC = () => {
         playFinishFanfare(won);
 
         const nextHistory = [...(ghost?.wpmHistory ?? []), wpm].slice(-10);
+        const curRec: GhostRecording = {
+          passageHash,
+          title: activePassage.title,
+          text: activePassage.text,
+          events: eventsRef.current,
+          durationMs: finalMs,
+          wpm,
+          accuracy,
+          recordedAt: Date.now(),
+        };
+        const nextAttempts = [...(ghost?.attempts ?? (ghost ? [ghost] : [])), curRec].slice(-10);
         if (!ghost || finalMs < ghost.durationMs) {
           const rec: GhostRecording = {
-            passageHash,
-            title: activePassage.title,
-            text: activePassage.text,
-            events: eventsRef.current,
-            durationMs: finalMs,
-            wpm,
-            accuracy,
-            recordedAt: Date.now(),
+            ...curRec,
             wpmHistory: nextHistory,
+            attempts: nextAttempts,
           };
           void db.ghosts.put(rec).then(() => {
             setGhost(rec);
             void loadGhosts();
           });
         } else if (ghost) {
-          const updated = { ...ghost, wpmHistory: nextHistory };
+          const updated = { ...ghost, wpmHistory: nextHistory, attempts: nextAttempts };
           void db.ghosts.put(updated).then(() => {
             setGhost(updated);
             void loadGhosts();
@@ -286,6 +294,9 @@ export const App: React.FC = () => {
         <AnimatePresence>
           {showIntro && <GhostIntro onDone={() => setShowIntro(false)} />}
         </AnimatePresence>
+        {replayTarget && (
+          <ReplayTheaterModal recording={replayTarget} onClose={() => setReplayTarget(null)} />
+        )}
 
         {/* Header */}
         <header className="max-w-5xl w-full mx-auto px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-indigo-950/10">
@@ -484,7 +495,22 @@ export const App: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="rounded-2xl bg-violet-50 border-2 border-violet-200 p-3 flex items-center gap-3">
-                <GhostMascot color="#8b5cf6" label="You" mistake={mistakeFlash} size={46} />
+                <GhostMascot
+                  color="#7c3aed"
+                  label="You"
+                  state={
+                    mistakeFlash
+                      ? 'spooked'
+                      : phase === 'finished'
+                        ? beatGhost
+                          ? 'happy'
+                          : 'sad'
+                        : phase === 'racing'
+                          ? 'focused'
+                          : 'idle'
+                  }
+                  size={46}
+                />
                 <div className="flex-1">
                   <div className="flex justify-between text-xs font-bold text-violet-900">
                     <span>YOU · {yourWpm} WPM</span>
@@ -496,19 +522,46 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-orange-50 border-2 border-orange-200 p-3 flex items-center gap-3">
-                <GhostMascot color="#fb923c" label="Ghost" size={46} />
+              <div className="rounded-2xl bg-rose-50 border-2 border-rose-200 p-3 flex items-center gap-3">
+                <GhostMascot
+                  color="#fb7185"
+                  label="Ghost"
+                  state={
+                    phase === 'finished'
+                      ? beatGhost
+                        ? 'sad'
+                        : 'happy'
+                      : phase === 'racing'
+                        ? 'focused'
+                        : 'idle'
+                  }
+                  size={46}
+                />
                 <div className="flex-1">
-                  <div className="flex justify-between text-xs font-bold text-orange-900">
+                  <div className="flex justify-between text-xs font-bold text-rose-900">
                     <span>{ghost ? `GHOST · ${ghost.wpm} WPM` : 'GHOST · Waiting'}</span>
                     <span>{ghost ? `${ghostPct}%` : '0%'}</span>
                   </div>
-                  <div className="h-3 rounded-full bg-orange-200 mt-1.5 overflow-hidden">
-                    <div className="h-full bg-orange-500 transition-[width] duration-75" style={{ width: `${ghostPct}%` }} />
+                  <div className="h-3 rounded-full bg-rose-200 mt-1.5 overflow-hidden">
+                    <div className="h-full bg-rose-500 transition-[width] duration-75" style={{ width: `${ghostPct}%` }} />
                   </div>
                 </div>
               </div>
             </div>
+
+            {ghost && phase === 'racing' && (
+              <div className="text-center text-xs font-bold">
+                {typed.length >= ghostTyped.length ? (
+                  <span className="px-3 py-1 rounded-full bg-violet-100 text-violet-800">
+                    You&rsquo;re ahead by {typed.length - ghostTyped.length} characters!
+                  </span>
+                ) : (
+                  <span className="px-3 py-1 rounded-full bg-rose-100 text-rose-800">
+                    Ghost is ahead by {ghostTyped.length - typed.length} characters!
+                  </span>
+                )}
+              </div>
+            )}
 
             {/* Stop Confirmation Banner */}
             {phase === 'paused' && (
@@ -640,7 +693,7 @@ export const App: React.FC = () => {
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="text-4xl">{award.emoji}</span>
+                  <GhostMascot color="#7c3aed" label="Award" state={beatGhost ? 'happy' : 'sad'} size={48} />
                   <div>
                     <h2 className="text-xl font-extrabold text-indigo-950 flex items-center gap-2">
                       <Trophy className="w-5 h-5 text-amber-500" />
@@ -649,19 +702,30 @@ export const App: React.FC = () => {
                     <p className="text-xs font-semibold text-violet-700">{award.subtitle}</p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!customMode) {
-                      setGenerated(generatePassageForDifficulty(difficultyFilter));
-                    }
-                    setPhase('countdown');
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold cursor-pointer"
-                >
-                  <Zap className="w-3.5 h-3.5" />
-                  <span>Race Again</span>
-                </button>
+                <div className="flex gap-2">
+                  {ghost && (
+                    <button
+                      type="button"
+                      onClick={() => setReplayTarget(ghost)}
+                      className="px-3.5 py-2 rounded-xl bg-rose-100 text-rose-900 text-xs font-bold cursor-pointer"
+                    >
+                      Watch Replay
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!customMode) {
+                        setGenerated(generatePassageForDifficulty(difficultyFilter));
+                      }
+                      setPhase('countdown');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    <span>Race Again</span>
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-3 gap-3 text-center">
                 <div className="rounded-2xl bg-violet-50 p-3">
@@ -680,6 +744,10 @@ export const App: React.FC = () => {
             </motion.section>
           )}
 
+          {ghost?.attempts && ghost.attempts.length >= 2 && (
+            <GhostVsGhostView attempts={ghost.attempts} />
+          )}
+
           {/* Your Ghosts Modal */}
           {showGhostsModal && (
             <section className="rounded-3xl bg-white border-2 border-indigo-950/15 p-5 space-y-3 shadow-md">
@@ -696,25 +764,34 @@ export const App: React.FC = () => {
                       <p className="font-bold">{g.title}</p>
                       <p className="text-orange-600 font-mono-type">{g.wpm} WPM · {(g.durationMs / 1000).toFixed(2)}s</p>
                     </div>
-                    {confirmClearHash === g.passageHash ? (
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => {
-                          void db.ghosts.delete(g.passageHash).then(() => {
-                            if (g.passageHash === passageHash) setGhost(null);
-                            setConfirmClearHash(null);
-                            void loadGhosts();
-                          });
-                        }}
-                        className="px-2 py-1 rounded bg-rose-500 text-white font-bold cursor-pointer"
+                        onClick={() => setReplayTarget(g)}
+                        className="px-2 py-1 rounded bg-violet-100 text-violet-800 font-bold cursor-pointer"
                       >
-                        Confirm
+                        Watch
                       </button>
-                    ) : (
-                      <button type="button" onClick={() => setConfirmClearHash(g.passageHash)} className="p-1 text-slate-500 hover:text-rose-500 cursor-pointer">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                      {confirmClearHash === g.passageHash ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void db.ghosts.delete(g.passageHash).then(() => {
+                              if (g.passageHash === passageHash) setGhost(null);
+                              setConfirmClearHash(null);
+                              void loadGhosts();
+                            });
+                          }}
+                          className="px-2 py-1 rounded bg-rose-500 text-white font-bold cursor-pointer"
+                        >
+                          Confirm
+                        </button>
+                      ) : (
+                        <button type="button" onClick={() => setConfirmClearHash(g.passageHash)} className="p-1 text-slate-500 hover:text-rose-500 cursor-pointer">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
