@@ -28,3 +28,11 @@
   - `HARD_WORDS`: **150** irregular/capitalized/symbol-mixed tokens (32-word assemblies).
   - `CODE_SNIPPETS`: **24** original snippets (6 each for `Python`, `JavaScript`, `Java`, `C`) with language badge and per-snippet `hashKey`.
 - **Tests**: Added unit tests verifying pool sizes (`>=150` / `>=24`), 20 consecutive non-repeating generations per difficulty, and `Code` language labels (`12/12` passed).
+
+## Update 6 — Root Cause & Fix for "Same Content Appears"
+- **Root Cause**: On the `ready` screen, `App.tsx` only displayed `activePassage.title` (`"Easy Run"`, `"Medium Run"`, `"Hard Run"`), hiding `activePassage.text` until after `Start Race` -> `3-2-1-GO!`. Because the title was identical on every Easy/Medium/Hard generation, re-clicking a difficulty chip looked like nothing changed. Also, the typing `<p>` lacked `whitespace-pre-wrap`, collapsing Code indentation/newlines.
+- **Fixes**:
+  - Added a `font-mono-type` preview of `activePassage.text` on the `Get Ready!` screen so every click visibly shows the newly generated words/code immediately.
+  - Added `whitespace-pre-wrap` to the typing `<p>` so Code indentation and newlines are preserved.
+  - Added dev-mode `console.log('[TypingGhost] Generated:', ...)` on every chip click.
+  - All 24 Code snippets are 5–10 line medium/hard algorithms (`Python`, `JavaScript`, `Java`, `C`).

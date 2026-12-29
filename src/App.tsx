@@ -384,7 +384,11 @@ export const App: React.FC = () => {
                     setDifficultyFilter(d);
                     setGenerating(true);
                     window.setTimeout(() => {
-                      setGenerated(generatePassageForDifficulty(d));
+                      const next = generatePassageForDifficulty(d);
+                    if (import.meta.env.DEV) {
+                      console.log('[TypingGhost] Generated:', next.difficulty, next.text.slice(0, 50));
+                    }
+                    setGenerated(next);
                       setGenerating(false);
                     }, 220);
                   }}
@@ -535,8 +539,11 @@ export const App: React.FC = () => {
                 </div>
               ) : (
                 phase === 'ready' && (
-                  <div className="flex flex-col items-center justify-center py-6 gap-3 text-center">
+                  <div className="flex flex-col items-center justify-center py-5 gap-3 text-center">
                     <p className="text-sm font-bold text-indigo-950">Get Ready! ({activePassage.title})</p>
+                    <p className="font-mono-type text-xs text-slate-600 max-w-xl line-clamp-2 whitespace-pre-wrap">
+                      {activePassage.text}
+                    </p>
                     <button
                       type="button"
                       onClick={() => setPhase('countdown')}
@@ -565,7 +572,7 @@ export const App: React.FC = () => {
 
               {(phase === 'racing' || phase === 'paused' || phase === 'finished') && (
                 <div className="space-y-4">
-                  <p className="font-mono-type text-lg leading-relaxed">
+                  <p className="font-mono-type text-lg leading-relaxed whitespace-pre-wrap">
                     {activePassage.text.split('').map((ch, idx) => {
                       const userCh = typed[idx];
                       let cls = 'text-slate-400';
