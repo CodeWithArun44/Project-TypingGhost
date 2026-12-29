@@ -24,6 +24,28 @@ import {
 } from './lib/soundEngine';
 import type { Difficulty, GhostRecording, KeyEventRecord } from './types';
 
+const CODE_KEYWORDS = new Set([
+  'def', 'return', 'for', 'in', 'if', 'elif', 'else', 'class', 'while', 'not', 'and', 'or',
+  'function', 'const', 'let', 'async', 'await', 'throw', 'new', 'of', 'true', 'false',
+  'public', 'private', 'int', 'boolean', 'void', 'struct', 'unsigned',
+]);
+
+function getSyntaxClass(text: string, idx: number): string {
+  const ch = text[idx] ?? '';
+  if (/\d/.test(ch)) return 'text-amber-300';
+  if (ch === '"' || ch === "'") return 'text-emerald-300';
+  if (/[a-zA-Z_]/.test(ch)) {
+    let start = idx;
+    while (start > 0 && /[a-zA-Z_]/.test(text[start - 1] ?? '')) start--;
+    let end = idx;
+    while (end < text.length && /[a-zA-Z_]/.test(text[end] ?? '')) end++;
+    const word = text.slice(start, end);
+    if (CODE_KEYWORDS.has(word)) return 'text-violet-400 font-semibold';
+    return 'text-sky-200';
+  }
+  return 'text-slate-400';
+}
+
 const DIFFICULTIES: Array<Difficulty | 'All'> = ['All', 'Easy', 'Medium', 'Hard', 'Code'];
 type RacePhase = 'ready' | 'countdown' | 'racing' | 'paused' | 'finished';
 
@@ -184,15 +206,16 @@ export const App: React.FC = () => {
       return;
     }
 
-    if (e.key.length === 1) {
+    const typedChar = e.key === 'Enter' ? '\n' : e.key;
+    if (typedChar.length === 1) {
       e.preventDefault();
       totalKeysRef.current += 1;
-      eventsRef.current.push({ ch: e.key, t: offset });
-      const next = typed + e.key;
+      eventsRef.current.push({ ch: typedChar, t: offset });
+      const next = typed + typedChar;
       setTyped(next);
 
       const expected = activePassage.text[typed.length];
-      if (e.key === expected) {
+      if (typedChar === expected) {
         playKeyTick();
         streakRef.current += 1;
         if (streakRef.current > 0 && streakRef.current % 10 === 0) {
@@ -519,7 +542,11 @@ export const App: React.FC = () => {
               onClick={() => {
                 if (phase === 'racing') inputRef.current?.focus();
               }}
-              className="relative rounded-2xl bg-amber-50/70 border-2 border-indigo-950/10 p-5 min-h-[140px]"
+              className={`relative rounded-2xl border-2 p-5 min-h-[140px] ${
+                activePassage.difficulty === 'Code'
+                  ? 'bg-[#0f172a] border-slate-700 text-slate-100'
+                  : 'bg-amber-50/70 border-indigo-950/10'
+              }`}
             >
               <input
                 ref={inputRef}
@@ -572,16 +599,22 @@ export const App: React.FC = () => {
 
               {(phase === 'racing' || phase === 'paused' || phase === 'finished') && (
                 <div className="space-y-4">
-                  <p className="font-mono-type text-lg leading-relaxed whitespace-pre-wrap">
+                  <p className="font-mono-type text-base sm:text-lg leading-relaxed whitespace-pre-wrap">
                     {activePassage.text.split('').map((ch, idx) => {
+                      const isCode = activePassage.difficulty === 'Code';
                       const userCh = typed[idx];
-                      let cls = 'text-slate-400';
+                      let cls = isCode ? getSyntaxClass(activePassage.text, idx) : 'text-slate-400';
                       if (userCh !== undefined) {
-                        cls = userCh === ch ? 'text-indigo-950 font-medium' : 'text-rose-600 bg-rose-200 rounded';
+                        cls =
+                          userCh === ch
+                            ? isCode
+                              ? 'text-emerald-300 font-medium'
+                              : 'text-indigo-950 font-medium'
+                            : 'text-rose-500 bg-rose-500/20 rounded';
                       }
                       const isCaret = idx === typed.length && phase === 'racing';
                       return (
-                        <span key={idx} className={`${cls} ${isCaret ? 'border-l-2 border-violet-600 animate-pulse' : ''}`}>
+                        <span key={idx} className={`${cls} ${isCaret ? 'border-l-2 border-cyan-400 animate-pulse' : ''}`}>
                           {ch}
                         </span>
                       );
