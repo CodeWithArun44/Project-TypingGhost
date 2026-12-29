@@ -50,3 +50,7 @@
 - **Typing DNA Fingerprint (`src/components/FingerprintModal.tsx`)**: Deterministic radial SVG ring from the 4 rhythm numbers, plain-English description, `< 3` attempts empty state, and PNG download.
 - **Weak Spots Heatmap (`src/components/WeakSpotsModal.tsx`)**: QWERTY error-rate heatmap (green/amber/red, neutral gray for `< 3` occurrences), top 5 slowest letter-pairs, and **Practice my weak spots** generator.
 - **Tests**: Added `src/test/typingAnalytics.test.ts` (4 new tests; `18/18` passed).
+
+## Update 9 — Code Snippet ASCII Validation & Ligature Fix
+- **Root Cause of `≠` Display**: `CODE_SNIPPETS` already used ASCII `!=` in source, but `JetBrains Mono` rendered `!=` as a `≠` ligature. Disabled `font-variant-ligatures` and `calt` on `.font-mono-type` in `src/index.css` so `!=`, `<=`, `>=`, `=>` always display as exact keyboard characters.
+- **Validation Script**: Added `scripts/validate-code-snippets.mjs` verifying all 24 `CODE_SNIPPETS` (`Python`, `JavaScript`, `Java`, `C`) contain only standard ASCII keyboard-typable characters (`0` errors found).
