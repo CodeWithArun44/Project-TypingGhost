@@ -44,3 +44,9 @@
 - **Ghost Replay Theater (`src/components/ReplayTheaterModal.tsx` + `src/lib/replayCommentary.ts`)**: Solo ghost playback with `0.5x / 1x / 2x` speed control and auto-generated commentary (e.g. `"Flawless run — not a single backspace!"`, `"Past-you froze for 2.3 seconds at ..."`).
 - **Ghost vs Ghost (`src/components/GhostVsGhostView.tsx`)**: Spectate mode appearing when 2+ attempts exist for a passage.
 - **Tests**: Added unit tests for `generateReplayCommentary` (`14/14` passed).
+
+## Update 8 — Aggregate Analytics, Typing DNA Fingerprint & Weakness Heatmap
+- **Aggregate Analytics (`src/lib/typingAnalytics.ts`)**: `computePairTimings`, `computeKeyErrorRates`, `computeRhythmSignature`, `describeRhythmSignature`, and `buildWeakSpotPracticePassage`.
+- **Typing DNA Fingerprint (`src/components/FingerprintModal.tsx`)**: Deterministic radial SVG ring from the 4 rhythm numbers, plain-English description, `< 3` attempts empty state, and PNG download.
+- **Weak Spots Heatmap (`src/components/WeakSpotsModal.tsx`)**: QWERTY error-rate heatmap (green/amber/red, neutral gray for `< 3` occurrences), top 5 slowest letter-pairs, and **Practice my weak spots** generator.
+- **Tests**: Added `src/test/typingAnalytics.test.ts` (4 new tests; `18/18` passed).

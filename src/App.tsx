@@ -12,6 +12,8 @@ import { GhostIntro } from './components/GhostIntro';
 import { TimeTrialView } from './components/TimeTrialView';
 import { ReplayTheaterModal } from './components/ReplayTheaterModal';
 import { GhostVsGhostView } from './components/GhostVsGhostView';
+import { FingerprintModal } from './components/FingerprintModal';
+import { WeakSpotsModal } from './components/WeakSpotsModal';
 import {
   isSoundEnabled,
   playBoing,
@@ -60,6 +62,8 @@ export const App: React.FC = () => {
   const [customMode, setCustomMode] = useState(false);
   const [customText, setCustomText] = useState('');
   const [showGhostsModal, setShowGhostsModal] = useState(false);
+  const [showFingerprint, setShowFingerprint] = useState(false);
+  const [showWeakSpots, setShowWeakSpots] = useState(false);
   const [replayTarget, setReplayTarget] = useState<GhostRecording | null>(null);
   const [allGhosts, setAllGhosts] = useState<GhostRecording[]>([]);
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
@@ -297,6 +301,32 @@ export const App: React.FC = () => {
         {replayTarget && (
           <ReplayTheaterModal recording={replayTarget} onClose={() => setReplayTarget(null)} />
         )}
+        {showFingerprint && (
+          <FingerprintModal
+            timelines={allGhosts.flatMap((g) =>
+              g.attempts && g.attempts.length > 0 ? g.attempts.map((a) => a.events) : [g.events],
+            )}
+            onClose={() => setShowFingerprint(false)}
+          />
+        )}
+        {showWeakSpots && (
+          <WeakSpotsModal
+            timelines={allGhosts.flatMap((g) =>
+              g.attempts && g.attempts.length > 0 ? g.attempts.map((a) => a.events) : [g.events],
+            )}
+            onPracticeWeakSpots={(text) => {
+              setAppMode('ghost');
+              setCustomMode(false);
+              setGenerated({
+                title: 'Weak Spots Practice',
+                difficulty: 'Medium',
+                text,
+                hashKey: text,
+              });
+            }}
+            onClose={() => setShowWeakSpots(false)}
+          />
+        )}
 
         {/* Header */}
         <header className="max-w-5xl w-full mx-auto px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-indigo-950/10">
@@ -321,6 +351,20 @@ export const App: React.FC = () => {
             >
               {soundOn ? <Volume2 className="w-3.5 h-3.5 text-violet-600" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
               <span>{soundOn ? 'Sound On' : 'Muted'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowFingerprint(true)}
+              className="px-3 py-1.5 rounded-xl bg-white border-2 border-indigo-950/15 text-xs font-bold cursor-pointer"
+            >
+              Fingerprint
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowWeakSpots(true)}
+              className="px-3 py-1.5 rounded-xl bg-white border-2 border-indigo-950/15 text-xs font-bold cursor-pointer"
+            >
+              Weak Spots
             </button>
             <button
               type="button"
