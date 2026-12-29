@@ -36,18 +36,18 @@ const CODE_KEYWORDS = new Set([
 
 function getSyntaxClass(text: string, idx: number): string {
   const ch = text[idx] ?? '';
-  if (/\d/.test(ch)) return 'text-amber-300';
-  if (ch === '"' || ch === "'") return 'text-emerald-300';
+  if (/\d/.test(ch)) return 'text-amber-600';
+  if (ch === '"' || ch === "'") return 'text-emerald-700';
   if (/[a-zA-Z_]/.test(ch)) {
     let start = idx;
     while (start > 0 && /[a-zA-Z_]/.test(text[start - 1] ?? '')) start--;
     let end = idx;
     while (end < text.length && /[a-zA-Z_]/.test(text[end] ?? '')) end++;
     const word = text.slice(start, end);
-    if (CODE_KEYWORDS.has(word)) return 'text-violet-400 font-semibold';
-    return 'text-sky-200';
+    if (CODE_KEYWORDS.has(word)) return 'text-violet-700 font-semibold';
+    return 'text-sky-800';
   }
-  return 'text-slate-400';
+  return 'text-slate-600';
 }
 
 const DIFFICULTIES: Array<Difficulty | 'All'> = ['All', 'Easy', 'Medium', 'Hard', 'Code'];
@@ -639,11 +639,7 @@ export const App: React.FC = () => {
               onClick={() => {
                 if (phase === 'racing') inputRef.current?.focus();
               }}
-              className={`relative rounded-2xl border-2 p-5 min-h-[140px] ${
-                activePassage.difficulty === 'Code'
-                  ? 'bg-[#0f172a] border-slate-700 text-slate-100'
-                  : 'bg-amber-50/70 border-indigo-950/10'
-              }`}
+              className="relative rounded-2xl border-2 border-indigo-950/10 bg-slate-50 p-5 min-h-[140px]"
             >
               <input
                 ref={inputRef}
@@ -704,10 +700,8 @@ export const App: React.FC = () => {
                       if (userCh !== undefined) {
                         cls =
                           userCh === ch
-                            ? isCode
-                              ? 'text-emerald-300 font-medium'
-                              : 'text-indigo-950 font-medium'
-                            : 'text-rose-500 bg-rose-500/20 rounded';
+                            ? 'text-indigo-950 font-medium'
+                            : 'text-rose-600 bg-rose-200 rounded';
                       }
                       const isCaret = idx === typed.length && phase === 'racing';
                       return (
