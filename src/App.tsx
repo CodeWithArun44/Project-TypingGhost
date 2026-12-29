@@ -147,6 +147,7 @@ export const App: React.FC = () => {
         window.clearInterval(timer);
         setPhase('racing');
         setStartedAt(performance.now());
+        playWhistle();
         window.setTimeout(() => inputRef.current?.focus(), 20);
         return;
       }
@@ -243,6 +244,7 @@ export const App: React.FC = () => {
         const wpm = calculateWpm(activePassage.text.length, finalMs);
         const accuracy = calculateAccuracy(totalKeysRef.current, backspacesRef.current);
         const won = !ghost || finalMs < ghost.durationMs;
+        playWhistle();
         playFinishFanfare(won);
 
         const nextHistory = [...(ghost?.wpmHistory ?? []), wpm].slice(-10);

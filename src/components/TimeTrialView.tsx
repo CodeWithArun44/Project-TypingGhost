@@ -8,6 +8,7 @@ import {
   playFinishFanfare,
   playKeyTick,
   playMistakeThud,
+  playWhistle,
 } from '../lib/soundEngine';
 import type { TimeTrialResult } from '../types';
 
@@ -62,6 +63,7 @@ export const TimeTrialView: React.FC = () => {
         window.clearInterval(timer);
         setPhase('racing');
         setStartedAt(performance.now());
+        playWhistle();
         window.setTimeout(() => inputRef.current?.focus(), 20);
         return;
       }
@@ -81,6 +83,7 @@ export const TimeTrialView: React.FC = () => {
       if (rem <= 0) {
         window.clearInterval(timer);
         setPhase('finished');
+        playWhistle();
         playFinishFanfare(true);
         const wpm = calcTimeTrialWpm(correctCharsRef.current, TRIAL_DURATION_MS);
         const rawWpm = calcRawWpm(totalCharsRef.current, TRIAL_DURATION_MS);

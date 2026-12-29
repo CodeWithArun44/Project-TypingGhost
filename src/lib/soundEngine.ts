@@ -97,13 +97,13 @@ export function playBoo(): void {
 }
 
 export function playWhistle(): void {
-  playTone(420, 0.28, 'sine', 0.08, 1250);
+  playTone(480, 0.32, 'sine', 0.24, 1380);
 }
 
 export function playBoing(): void {
-  playTone(180, 0.25, 'triangle', 0.1, 620);
+  playTone(180, 0.28, 'triangle', 0.26, 660);
 }
 
 export function playScratch(): void {
-  playTone(680, 0.12, 'sawtooth', 0.06, 160);
+  playTone(680, 0.16, 'sawtooth', 0.18, 160);
 }
